@@ -10,6 +10,9 @@ dependencies = [
     "requests>=2.32.0",
 ]
 
+[project.scripts]
+nyc-civic-pulse = "nyc_civic_pulse.cli:main"
+
 [dependency-groups]
 dev = [
     "mypy>=1.11.0",

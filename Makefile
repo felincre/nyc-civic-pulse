@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test check clean
+.PHONY: install lint format typecheck test check extract clean
 
 UV := uv
 
@@ -18,6 +18,9 @@ test:
 	$(UV) run pytest
 
 check: lint typecheck test
+
+extract:
+	$(UV) run nyc-civic-pulse --date $(DATE)
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build
