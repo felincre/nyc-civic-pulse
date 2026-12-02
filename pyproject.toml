@@ -5,9 +5,11 @@ description = "Incremental ELT pipeline correlating NYC 311 civic service reques
 requires-python = ">=3.12"
 dependencies = [
     "pandas>=2.2.0",
+    "psycopg2-binary>=2.9.9",
     "pyarrow>=17.0.0",
     "python-dotenv>=1.0.1",
     "requests>=2.32.0",
+    "sqlalchemy>=2.0.0",
 ]
 
 [project.scripts]
