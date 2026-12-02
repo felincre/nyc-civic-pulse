@@ -1,4 +1,4 @@
-"""Command-line entrypoint for daily incremental extraction and Parquet staging."""
+"""Command-line entrypoint for daily incremental extraction, staging, and raw loading."""
 
 from __future__ import annotations
 
@@ -7,8 +7,14 @@ import logging
 from datetime import date
 from pathlib import Path
 
-from nyc_civic_pulse.config import Settings, load_settings
+from nyc_civic_pulse.config import (
+    Settings,
+    WarehouseSettings,
+    load_settings,
+    load_warehouse_settings,
+)
 from nyc_civic_pulse.extract import extract_hourly_weather, extract_nyc_311_requests
+from nyc_civic_pulse.load import load_nyc_311_parquet, load_weather_parquet
 from nyc_civic_pulse.transform import (
     transform_nyc_311,
     transform_weather,
@@ -57,10 +63,33 @@ def run_daily_extract_transform(
     return path_311, path_weather
 
 
+def run_daily_load(
+    target_date: date,
+    path_311: Path,
+    path_weather: Path,
+    warehouse_settings: WarehouseSettings | None = None,
+) -> tuple[int, int]:
+    """Load staged daily Parquet files into the Data Warehouse `raw` schema.
+
+    Args:
+        target_date: Logical UTC date of the partition to load.
+        path_311: Path to staged `requests.parquet`.
+        path_weather: Path to staged `hourly.parquet`.
+        warehouse_settings: Optional WarehouseSettings; defaults to env config.
+
+    Returns:
+        Tuple of `(loaded_311_rows, loaded_weather_rows)`.
+    """
+    wh_cfg = warehouse_settings or load_warehouse_settings()
+    loaded_311 = load_nyc_311_parquet(path_311, target_date, settings=wh_cfg)
+    loaded_weather = load_weather_parquet(path_weather, target_date, settings=wh_cfg)
+    return loaded_311, loaded_weather
+
+
 def main() -> None:
-    """Parse CLI arguments and run the daily extract-transform pipeline."""
+    """Parse CLI arguments and run extraction, staging, and optional raw loading."""
     parser = argparse.ArgumentParser(
-        description="Extract NYC 311 and Open-Meteo data for a given date into Parquet staging."
+        description="Extract NYC 311 and Open-Meteo data into Parquet staging and raw warehouse."
     )
     parser.add_argument(
         "--date",
@@ -68,8 +97,29 @@ def main() -> None:
         type=date.fromisoformat,
         help="Logical UTC date to process (YYYY-MM-DD).",
     )
+    parser.add_argument(
+        "--load",
+        action="store_true",
+        help="Also load staged Parquet files into the warehouse raw schema.",
+    )
+    parser.add_argument(
+        "--load-only",
+        action="store_true",
+        help="Skip API extraction and load existing staged Parquet files for --date.",
+    )
     args = parser.parse_args()
-    run_daily_extract_transform(args.date)
+    cfg = load_settings()
+    date_str = args.date.isoformat()
+
+    if args.load_only:
+        path_311 = cfg.staging_dir / "nyc_311" / f"dt={date_str}" / "requests.parquet"
+        path_weather = cfg.staging_dir / "weather" / f"dt={date_str}" / "hourly.parquet"
+        run_daily_load(args.date, path_311, path_weather)
+        return
+
+    path_311, path_weather = run_daily_extract_transform(args.date, settings=cfg)
+    if args.load:
+        run_daily_load(args.date, path_311, path_weather)
 
 
 if __name__ == "__main__":
