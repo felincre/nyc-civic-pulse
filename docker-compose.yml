@@ -1,0 +1,33 @@
+services:
+  warehouse-db:
+    image: postgres:16
+    container_name: nyc_civic_warehouse_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${WAREHOUSE_USER:-civic_etl}
+      POSTGRES_PASSWORD: ${WAREHOUSE_PASSWORD:-change_me_local_only}
+      POSTGRES_DB: ${WAREHOUSE_DB:-civic_dw}
+    ports:
+      - "${WAREHOUSE_HOST_PORT:-5433}:5432"
+    volumes:
+      - warehouse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${WAREHOUSE_USER:-civic_etl} -d ${WAREHOUSE_DB:-civic_dw}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+
+  adminer:
+    image: adminer:4.8.1
+    container_name: nyc_civic_adminer
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      warehouse-db:
+        condition: service_healthy
+    mem_limit: 128m
+
+volumes:
+  warehouse_pgdata:

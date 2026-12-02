@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test check extract clean
+.PHONY: install lint format typecheck test check extract db-up db-down clean
 
 UV := uv
 
@@ -21,6 +21,12 @@ check: lint typecheck test
 
 extract:
 	$(UV) run nyc-civic-pulse --date $(DATE)
+
+db-up:
+	docker compose up -d warehouse-db adminer
+
+db-down:
+	docker compose down
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build
