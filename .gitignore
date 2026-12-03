@@ -1,5 +1,6 @@
 # Python & uv
 .venv/
+.dbt_venv/
 __pycache__/
 *.py[cod]
 *$py.class

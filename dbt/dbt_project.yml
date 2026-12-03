@@ -1,0 +1,29 @@
+name: "nyc_civic_pulse"
+version: "1.0.0"
+config-version: 2
+
+profile: "nyc_civic_pulse"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  nyc_civic_pulse:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+snapshots:
+  nyc_civic_pulse:
+    +target_schema: snapshots
