@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: stg_nyc_311_requests
+    description: "Cleaned and deduplicated NYC 311 service requests (1 row per unique_key)."
+    columns:
+      - name: unique_key
+        description: "Natural identifier of the NYC 311 service request."
+        data_tests:
+          - unique
+          - not_null
+      - name: created_at
+        description: "UTC creation timestamp of the service request."
+        data_tests:
+          - not_null
+      - name: agency
+        description: "Standardized uppercase municipal agency code."
+        data_tests:
+          - not_null
+      - name: borough
+        description: "Standardized NYC borough name (or UNKNOWN)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["MANHATTAN", "BROOKLYN", "QUEENS", "BRONX", "STATEN ISLAND", "UNKNOWN"]
+
+  - name: stg_nyc_hourly_weather
+    description: "Cleaned hourly weather observations per NYC borough."
+    columns:
+      - name: weather_observation_key
+        description: "Deterministic surrogate key for (borough, observed_at)."
+        data_tests:
+          - unique
+          - not_null
+      - name: borough
+        description: "NYC borough name."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["MANHATTAN", "BROOKLYN", "QUEENS", "BRONX", "STATEN ISLAND"]
+      - name: weather_severity
+        description: "Derived weather severity bucket."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["MILD", "COLD", "RAIN", "SEVERE"]

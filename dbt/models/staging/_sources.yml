@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw daily partitions loaded idempotently from staged Parquet files."
+    schema: raw
+    tables:
+      - name: nyc_311_requests
+        description: "Raw NYC 311 civic service requests extracted from the SODA API."
+      - name: nyc_hourly_weather
+        description: "Raw hourly borough weather telemetry extracted from Open-Meteo Archive."
