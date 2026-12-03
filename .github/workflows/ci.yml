@@ -36,6 +36,32 @@ jobs:
       - name: Build package distributions
         run: uv build
 
+  dbt-parse:
+    name: dbt Project Parse & Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install isolated dbt environment
+        run: |
+          uv venv .dbt_venv --python 3.12
+          uv pip install --python .dbt_venv/bin/python -r dbt/requirements.txt
+
+      - name: Parse dbt project (Jinja, YAML, refs, and sources)
+        env:
+          WAREHOUSE_HOST: localhost
+          WAREHOUSE_PORT: "5432"
+          WAREHOUSE_DB: ci_parse_only
+          WAREHOUSE_USER: ci_user
+          WAREHOUSE_PASSWORD: ci_parse_dummy_value
+        run: .dbt_venv/bin/dbt parse --project-dir dbt --profiles-dir dbt
+
   secret-scan:
     name: Secret Scanning (Gitleaks)
     runs-on: ubuntu-latest
