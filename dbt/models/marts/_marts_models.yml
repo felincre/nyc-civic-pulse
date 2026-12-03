@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: dim_agency
+    description: "Conformed dimension of NYC municipal agencies."
+    columns:
+      - name: agency_key
+        data_tests: [unique, not_null]
+      - name: agency
+        data_tests: [unique, not_null]
+
+  - name: dim_borough
+    description: "Conformed dimension of NYC boroughs."
+    columns:
+      - name: borough_key
+        data_tests: [unique, not_null]
+      - name: borough
+        data_tests: [unique, not_null]
+
+  - name: dim_complaint_type
+    description: "Dimension describing NYC 311 complaint categories and descriptors."
+    columns:
+      - name: complaint_type_key
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: "Calendar date dimension keyed by integer YYYYMMDD."
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_service_requests
+    description: "Incremental fact table at 1-row-per-311-request grain."
+    columns:
+      - name: unique_key
+        data_tests: [unique, not_null]
+      - name: agency_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_agency')
+                field: agency_key
+      - name: borough_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_borough')
+                field: borough_key
+      - name: complaint_type_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_complaint_type')
+                field: complaint_type_key
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+  - name: fct_hourly_weather
+    description: "Incremental fact table at 1-row-per-(borough, hour) weather grain."
+    columns:
+      - name: weather_observation_key
+        data_tests: [unique, not_null]
+      - name: borough_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_borough')
+                field: borough_key
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+  - name: agg_daily_civic_weather_impact
+    description: "Analytical data mart correlating daily 311 request volume and SLA with borough weather."
+    columns:
+      - name: daily_impact_key
+        data_tests: [unique, not_null]
+      - name: total_requests
+        data_tests: [not_null]

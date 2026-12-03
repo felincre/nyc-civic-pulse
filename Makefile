@@ -1,6 +1,8 @@
-.PHONY: install lint format typecheck test check extract load db-up db-down clean
+.PHONY: install lint format typecheck test check extract load db-up db-down dbt-install dbt-debug dbt-parse dbt-build dbt-docs clean
 
 UV := uv
+DBT := .dbt_venv/bin/dbt
+DBT_FLAGS := --project-dir dbt --profiles-dir dbt
 
 install:
 	$(UV) sync --locked
@@ -31,5 +33,21 @@ db-up:
 db-down:
 	docker compose down
 
+dbt-install:
+	$(UV) venv .dbt_venv --python 3.12 --allow-existing
+	$(UV) pip install --python .dbt_venv/bin/python -r dbt/requirements.txt
+
+dbt-debug:
+	bash -c 'set -a && [ -f .env ] && source .env; set +a && $(DBT) debug $(DBT_FLAGS)'
+
+dbt-parse:
+	bash -c 'set -a && [ -f .env ] && source .env; set +a && $(DBT) parse $(DBT_FLAGS)'
+
+dbt-build:
+	bash -c 'set -a && [ -f .env ] && source .env; set +a && $(DBT) build $(DBT_FLAGS)'
+
+dbt-docs:
+	bash -c 'set -a && [ -f .env ] && source .env; set +a && $(DBT) docs generate $(DBT_FLAGS)'
+
 clean:
-	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build
+	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build dbt/target dbt/logs
