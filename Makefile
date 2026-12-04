@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test check extract load db-up db-down dbt-install dbt-debug dbt-parse dbt-build dbt-docs clean
+.PHONY: install lint format typecheck test check extract load up down db-up db-down airflow-logs dbt-install dbt-debug dbt-parse dbt-build dbt-docs clean
 
 UV := uv
 DBT := .dbt_venv/bin/dbt
@@ -27,11 +27,21 @@ extract:
 load:
 	$(UV) run nyc-civic-pulse --date $(DATE) --load-only
 
+up:
+	mkdir -p dags logs data/staging
+	docker compose up -d --build
+
+down:
+	docker compose down
+
 db-up:
 	docker compose up -d warehouse-db adminer
 
 db-down:
 	docker compose down
+
+airflow-logs:
+	docker compose logs -f airflow-scheduler airflow-api-server airflow-dag-processor
 
 dbt-install:
 	$(UV) venv .dbt_venv --python 3.12 --allow-existing

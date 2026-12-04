@@ -1,3 +1,46 @@
+x-airflow-common: &airflow-common
+  image: nyc-civic-pulse-airflow:3.0.1
+  user: "${AIRFLOW_UID:-1000}:0"
+  environment: &airflow-common-env
+    USER: airflow
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db:5432/${AIRFLOW_DB_NAME:-airflow}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY:-}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-change_me_local_jwt_secret_key_32b}
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "2"
+    AIRFLOW__API__WORKERS: "1"
+    # Pipeline runtime settings & Airflow Variables
+    STAGING_DIR: /opt/airflow/data/staging
+    NYC_APP_TOKEN: ${NYC_APP_TOKEN:-}
+    API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-15.0}
+    API_MAX_RETRIES: ${API_MAX_RETRIES:-3}
+    API_RETRY_BASE_DELAY: ${API_RETRY_BASE_DELAY:-1.0}
+    AIRFLOW_VAR_NYC_PAGE_LIMIT: ${NYC_PAGE_LIMIT:-5000}
+    AIRFLOW_VAR_DBT_TARGET: ${DBT_TARGET:-dev}
+    # Warehouse connection (Docker DNS overrides localhost defaults)
+    WAREHOUSE_TYPE: ${WAREHOUSE_TYPE:-postgres}
+    WAREHOUSE_HOST: ${DOCKER_WAREHOUSE_HOST:-warehouse-db}
+    WAREHOUSE_PORT: ${DOCKER_WAREHOUSE_PORT:-5432}
+    WAREHOUSE_DB: ${WAREHOUSE_DB:-civic_dw}
+    WAREHOUSE_USER: ${WAREHOUSE_USER:-civic_etl}
+    WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:-change_me_local_only}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./dbt:/opt/airflow/dbt
+    - ./data:/opt/airflow/data
+    - ./logs:/opt/airflow/logs
+  depends_on:
+    airflow-db:
+      condition: service_healthy
+    warehouse-db:
+      condition: service_healthy
+
 services:
   warehouse-db:
     image: postgres:16
@@ -29,5 +72,90 @@ services:
         condition: service_healthy
     mem_limit: 128m
 
+  airflow-db:
+    image: postgres:16
+    container_name: nyc_civic_airflow_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${AIRFLOW_DB_USER:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME:-airflow}
+    volumes:
+      - airflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER:-airflow} -d ${AIRFLOW_DB_NAME:-airflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    mem_limit: 384m
+
+  airflow-init:
+    <<: *airflow-common
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    container_name: nyc_civic_airflow_init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        mkdir -p /opt/airflow/logs /opt/airflow/data/staging
+        airflow db migrate
+    restart: "no"
+    mem_limit: 512m
+
+  airflow-api-server:
+    <<: *airflow-common
+    container_name: nyc_civic_airflow_api
+    command: api-server
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/version"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      warehouse-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: 768m
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: nyc_civic_airflow_scheduler
+    command: scheduler
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      warehouse-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+      airflow-api-server:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 1024m
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    container_name: nyc_civic_airflow_dag_processor
+    command: dag-processor
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      warehouse-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: 512m
+
 volumes:
   warehouse_pgdata:
+  airflow_pgdata:
