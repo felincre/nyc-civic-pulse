@@ -1,10 +1,8 @@
 x-airflow-common: &airflow-common
-  build:
-    context: .
-    dockerfile: docker/airflow/Dockerfile
   image: nyc-civic-pulse-airflow:3.0.1
   user: "${AIRFLOW_UID:-1000}:0"
   environment: &airflow-common-env
+    USER: airflow
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
@@ -93,6 +91,9 @@ services:
 
   airflow-init:
     <<: *airflow-common
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
     container_name: nyc_civic_airflow_init
     entrypoint: /bin/bash
     command:
