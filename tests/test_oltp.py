@@ -130,3 +130,68 @@ def test_load_agency_sla_on_redshift_skips_create_schema(
     )
     assert f"DELETE FROM assigned_schema.{AGENCY_SLA_RAW_TABLE}" in engine.conn.executed[1][0]
     assert to_sql_calls[0]["schema"] == "assigned_schema"
+
+
+def test_load_parquet_redshift_uses_psycopg2_and_quoted_schema(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify Redshift path uses psycopg2 execute_values with double-quoted schema."""
+    df = pd.DataFrame(
+        [
+            {
+                "agency": "FDNY",
+                "department_group": "Public Safety",
+                "target_sla_hours": 4.0,
+                "priority_tier": "CRITICAL",
+                "updated_at": pd.Timestamp("2025-11-15T00:00:00Z").as_unit("us"),
+                "partition_date": date(2025, 11, 15),
+            }
+        ]
+    )
+    pq = write_staging_parquet(df, tmp_path / "sla_rs.parquet")
+    executed_sql: list[str] = []
+    inserted_batches: list[list[tuple[Any, ...]]] = []
+
+    class _FakeCursor:
+        def __enter__(self) -> _FakeCursor:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+        def execute(self, sql: str, params: Any = None) -> None:
+            executed_sql.append(sql)
+
+    class _FakeConn:
+        def __enter__(self) -> _FakeConn:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+        def cursor(self) -> _FakeCursor:
+            return _FakeCursor()
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr("nyc_civic_pulse.load.psycopg2.connect", lambda **kw: _FakeConn())
+    monkeypatch.setattr(
+        "nyc_civic_pulse.load.execute_values",
+        lambda cur, sql, recs, page_size=500: (
+            executed_sql.append(sql),
+            inserted_batches.append(recs),
+        ),
+    )
+
+    rs_settings = WarehouseSettings(
+        "redshift", "rs.aws", 5439, "pda", "u", "p", raw_schema="2026_demo_schema"
+    )
+    loaded = load_agency_sla_parquet(pq, partition_date=date(2025, 11, 15), settings=rs_settings)
+
+    assert loaded == 1
+    assert '"2026_demo_schema".agency_sla_targets' in executed_sql[0]
+    assert 'DELETE FROM "2026_demo_schema".agency_sla_targets' in executed_sql[1]
+    assert 'INSERT INTO "2026_demo_schema".agency_sla_targets' in executed_sql[2]
+    assert len(inserted_batches[0]) == 1

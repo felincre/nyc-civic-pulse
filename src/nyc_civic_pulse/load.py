@@ -5,8 +5,11 @@ from __future__ import annotations
 import logging
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
+import psycopg2
+from psycopg2.extras import execute_values
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
@@ -164,6 +167,123 @@ def _resolve_schema_and_mode(
     return settings.raw_schema, settings.warehouse_type != "redshift"
 
 
+def _load_parquet_redshift(
+    parquet_path: Path,
+    table_name: str,
+    table_ddl_template: str,
+    expected_columns: list[str],
+    partition_date: date,
+    settings: WarehouseSettings,
+) -> int:
+    """Load one daily Parquet partition into Amazon Redshift via psycopg2 execute_values.
+
+    Bypasses SQLAlchemy's PostgreSQL 9+ dialect inspection (`standard_conforming_strings`),
+    enforces TLS (`sslmode=require`), and runs atomic `DELETE + INSERT` inside one transaction.
+
+    Args:
+        parquet_path: Path to the staged `.parquet` file.
+        table_name: Target table name inside `settings.raw_schema`.
+        table_ddl_template: Portable `CREATE TABLE IF NOT EXISTS` template.
+        expected_columns: Ordered list of columns to insert.
+        partition_date: Logical partition date being replaced.
+        settings: Redshift WarehouseSettings with assigned `raw_schema`.
+
+    Returns:
+        Number of rows inserted into Redshift.
+
+    Raises:
+        FileNotFoundError: If `parquet_path` does not exist.
+    """
+    if not parquet_path.exists():
+        raise FileNotFoundError(f"Staging Parquet file not found: {parquet_path}")
+
+    df = pd.read_parquet(parquet_path)
+    load_df = df[expected_columns].copy() if not df.empty else df
+    target_schema = settings.raw_schema
+    quoted_schema = f'"{target_schema}"'
+    table_ddl = table_ddl_template.format(schema=quoted_schema, table=table_name)
+
+    conn = psycopg2.connect(
+        host=settings.host,
+        port=settings.port,
+        dbname=settings.database,
+        user=settings.user,
+        password=settings.password,
+        sslmode="require",
+        connect_timeout=15,
+    )
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(table_ddl)
+            cur.execute(
+                f"DELETE FROM {quoted_schema}.{table_name} WHERE partition_date = %s;",
+                (partition_date,),
+            )
+            if not load_df.empty:
+                # Convert pandas NA/NaT/NaN to Python None for psycopg2
+                records: list[tuple[Any, ...]] = [
+                    tuple(None if pd.isna(v) else v for v in row)
+                    for row in load_df.itertuples(index=False, name=None)
+                ]
+                col_list = ", ".join(expected_columns)
+                insert_sql = f"INSERT INTO {quoted_schema}.{table_name} ({col_list}) VALUES %s"
+                execute_values(cur, insert_sql, records, page_size=DEFAULT_CHUNK_SIZE)
+    finally:
+        conn.close()
+
+    row_count = len(load_df)
+    logger.info(
+        "Loaded %d rows into Redshift %s.%s for partition_date=%s.",
+        row_count,
+        target_schema,
+        table_name,
+        partition_date.isoformat(),
+    )
+    return row_count
+
+
+def _dispatch_load(
+    parquet_path: Path,
+    table_name: str,
+    table_ddl_template: str,
+    expected_columns: list[str],
+    partition_date: date,
+    settings: WarehouseSettings | None,
+    engine: Engine | None,
+) -> int:
+    """Dispatch Parquet load to Redshift (`psycopg2`) or PostgreSQL (`SQLAlchemy`)."""
+    owns_engine = engine is None
+    resolved_settings = settings or (load_warehouse_settings() if owns_engine else None)
+    if owns_engine and resolved_settings is not None and resolved_settings.warehouse_type == "redshift":
+        return _load_parquet_redshift(
+            parquet_path=parquet_path,
+            table_name=table_name,
+            table_ddl_template=table_ddl_template,
+            expected_columns=expected_columns,
+            partition_date=partition_date,
+            settings=resolved_settings,
+        )
+
+    active_engine = engine or create_warehouse_engine(
+        resolved_settings or load_warehouse_settings()
+    )
+    target_schema, create_schema = _resolve_schema_and_mode(resolved_settings)
+    try:
+        return _load_parquet_partition(
+            parquet_path=parquet_path,
+            table_name=table_name,
+            table_ddl_template=table_ddl_template,
+            expected_columns=expected_columns,
+            partition_date=partition_date,
+            engine=active_engine,
+            target_schema=target_schema,
+            create_schema=create_schema,
+        )
+    finally:
+        if owns_engine:
+            active_engine.dispose()
+
+
 def load_nyc_311_parquet(
     parquet_path: Path,
     partition_date: date,
@@ -181,26 +301,15 @@ def load_nyc_311_parquet(
     Returns:
         Number of rows loaded.
     """
-    owns_engine = engine is None
-    resolved_settings = settings or (load_warehouse_settings() if owns_engine else None)
-    active_engine = engine or create_warehouse_engine(
-        resolved_settings or load_warehouse_settings()
+    return _dispatch_load(
+        parquet_path=parquet_path,
+        table_name=NYC_311_RAW_TABLE,
+        table_ddl_template=NYC_311_RAW_DDL_TEMPLATE,
+        expected_columns=NYC_311_COLUMNS,
+        partition_date=partition_date,
+        settings=settings,
+        engine=engine,
     )
-    target_schema, create_schema = _resolve_schema_and_mode(resolved_settings)
-    try:
-        return _load_parquet_partition(
-            parquet_path=parquet_path,
-            table_name=NYC_311_RAW_TABLE,
-            table_ddl_template=NYC_311_RAW_DDL_TEMPLATE,
-            expected_columns=NYC_311_COLUMNS,
-            partition_date=partition_date,
-            engine=active_engine,
-            target_schema=target_schema,
-            create_schema=create_schema,
-        )
-    finally:
-        if owns_engine:
-            active_engine.dispose()
 
 
 def load_weather_parquet(
@@ -220,26 +329,15 @@ def load_weather_parquet(
     Returns:
         Number of rows loaded.
     """
-    owns_engine = engine is None
-    resolved_settings = settings or (load_warehouse_settings() if owns_engine else None)
-    active_engine = engine or create_warehouse_engine(
-        resolved_settings or load_warehouse_settings()
+    return _dispatch_load(
+        parquet_path=parquet_path,
+        table_name=WEATHER_RAW_TABLE,
+        table_ddl_template=WEATHER_RAW_DDL_TEMPLATE,
+        expected_columns=WEATHER_COLUMNS,
+        partition_date=partition_date,
+        settings=settings,
+        engine=engine,
     )
-    target_schema, create_schema = _resolve_schema_and_mode(resolved_settings)
-    try:
-        return _load_parquet_partition(
-            parquet_path=parquet_path,
-            table_name=WEATHER_RAW_TABLE,
-            table_ddl_template=WEATHER_RAW_DDL_TEMPLATE,
-            expected_columns=WEATHER_COLUMNS,
-            partition_date=partition_date,
-            engine=active_engine,
-            target_schema=target_schema,
-            create_schema=create_schema,
-        )
-    finally:
-        if owns_engine:
-            active_engine.dispose()
 
 
 def load_agency_sla_parquet(
@@ -259,23 +357,12 @@ def load_agency_sla_parquet(
     Returns:
         Number of rows loaded.
     """
-    owns_engine = engine is None
-    resolved_settings = settings or (load_warehouse_settings() if owns_engine else None)
-    active_engine = engine or create_warehouse_engine(
-        resolved_settings or load_warehouse_settings()
+    return _dispatch_load(
+        parquet_path=parquet_path,
+        table_name=AGENCY_SLA_RAW_TABLE,
+        table_ddl_template=AGENCY_SLA_RAW_DDL_TEMPLATE,
+        expected_columns=AGENCY_SLA_COLUMNS,
+        partition_date=partition_date,
+        settings=settings,
+        engine=engine,
     )
-    target_schema, create_schema = _resolve_schema_and_mode(resolved_settings)
-    try:
-        return _load_parquet_partition(
-            parquet_path=parquet_path,
-            table_name=AGENCY_SLA_RAW_TABLE,
-            table_ddl_template=AGENCY_SLA_RAW_DDL_TEMPLATE,
-            expected_columns=AGENCY_SLA_COLUMNS,
-            partition_date=partition_date,
-            engine=active_engine,
-            target_schema=target_schema,
-            create_schema=create_schema,
-        )
-    finally:
-        if owns_engine:
-            active_engine.dispose()
