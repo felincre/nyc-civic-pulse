@@ -254,7 +254,11 @@ def _dispatch_load(
     """Dispatch Parquet load to Redshift (`psycopg2`) or PostgreSQL (`SQLAlchemy`)."""
     owns_engine = engine is None
     resolved_settings = settings or (load_warehouse_settings() if owns_engine else None)
-    if owns_engine and resolved_settings is not None and resolved_settings.warehouse_type == "redshift":
+    if (
+        owns_engine
+        and resolved_settings is not None
+        and resolved_settings.warehouse_type == "redshift"
+    ):
         return _load_parquet_redshift(
             parquet_path=parquet_path,
             table_name=table_name,
