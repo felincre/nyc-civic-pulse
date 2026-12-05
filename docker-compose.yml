@@ -54,6 +54,7 @@ services:
       - "${WAREHOUSE_HOST_PORT:-5433}:5432"
     volumes:
       - warehouse_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init_oltp.sql:/docker-entrypoint-initdb.d/01_init_oltp.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${WAREHOUSE_USER:-civic_etl} -d ${WAREHOUSE_DB:-civic_dw}"]
       interval: 5s
