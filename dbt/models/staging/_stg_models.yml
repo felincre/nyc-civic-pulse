@@ -47,3 +47,23 @@ models:
           - accepted_values:
               arguments:
                 values: ["MILD", "COLD", "RAIN", "SEVERE"]
+
+  - name: stg_agency_sla_targets
+    description: "Cleaned municipal agency SLA targets sourced from the auxiliary OLTP PostgreSQL database."
+    columns:
+      - name: agency
+        description: "Standardized uppercase municipal agency code."
+        data_tests:
+          - unique
+          - not_null
+      - name: target_sla_hours
+        description: "Target resolution SLA in hours."
+        data_tests:
+          - not_null
+      - name: priority_tier
+        description: "Operational priority tier."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["CRITICAL", "HIGH", "STANDARD", "LOW"]

@@ -42,7 +42,7 @@ select
     longitude,
     case
         when closed_at is not null and closed_at >= created_at
-            then round(cast(extract(epoch from (closed_at - created_at)) / 3600.0 as numeric), 2)
+            then round(cast({{ diff_hours('created_at', 'closed_at') }} as decimal(12, 2)), 2)
         else null
     end as resolution_hours,
     case when status = 'Closed' then true else false end as is_closed,

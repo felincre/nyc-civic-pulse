@@ -26,4 +26,4 @@ models:
 
 snapshots:
   nyc_civic_pulse:
-    +target_schema: snapshots
+    +target_schema: "{{ target.schema if target.type == 'redshift' else 'snapshots' }}"

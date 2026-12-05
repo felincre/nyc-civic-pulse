@@ -34,6 +34,10 @@ select
     s.resolution_hours,
     s.is_closed,
     case
+        when s.resolution_hours is not null and s.resolution_hours <= a.target_sla_hours then true
+        else false
+    end as is_sla_met,
+    case
         when s.resolution_hours is not null and s.resolution_hours <= 24.0 then true
         else false
     end as is_sla_within_24h,
