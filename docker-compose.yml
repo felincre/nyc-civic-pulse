@@ -23,13 +23,21 @@ x-airflow-common: &airflow-common
     API_RETRY_BASE_DELAY: ${API_RETRY_BASE_DELAY:-1.0}
     AIRFLOW_VAR_NYC_PAGE_LIMIT: ${NYC_PAGE_LIMIT:-5000}
     AIRFLOW_VAR_DBT_TARGET: ${DBT_TARGET:-dev}
-    # Warehouse connection (Docker DNS overrides localhost defaults)
+    # Warehouse OLAP connection (Docker DNS defaults to local Postgres; swap for Redshift via .env)
     WAREHOUSE_TYPE: ${WAREHOUSE_TYPE:-postgres}
     WAREHOUSE_HOST: ${DOCKER_WAREHOUSE_HOST:-warehouse-db}
     WAREHOUSE_PORT: ${DOCKER_WAREHOUSE_PORT:-5432}
     WAREHOUSE_DB: ${WAREHOUSE_DB:-civic_dw}
     WAREHOUSE_USER: ${WAREHOUSE_USER:-civic_etl}
     WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:-change_me_local_only}
+    WAREHOUSE_RAW_SCHEMA: ${WAREHOUSE_RAW_SCHEMA:-raw}
+    WAREHOUSE_SCHEMA: ${WAREHOUSE_SCHEMA:-public}
+    # Auxiliary OLTP PostgreSQL source inside Docker network
+    OLTP_HOST: ${DOCKER_OLTP_HOST:-warehouse-db}
+    OLTP_PORT: ${DOCKER_OLTP_PORT:-5432}
+    OLTP_DB: ${OLTP_DB:-civic_dw}
+    OLTP_USER: ${OLTP_USER:-civic_etl}
+    OLTP_PASSWORD: ${OLTP_PASSWORD:-change_me_local_only}
   volumes:
     - ./dags:/opt/airflow/dags
     - ./dbt:/opt/airflow/dbt

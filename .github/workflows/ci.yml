@@ -53,14 +53,18 @@ jobs:
           uv venv .dbt_venv --python 3.12
           uv pip install --python .dbt_venv/bin/python -r dbt/requirements.txt
 
-      - name: Parse dbt project (Jinja, YAML, refs, and sources)
+      - name: Parse dbt project (Postgres dev & Amazon Redshift targets)
         env:
           WAREHOUSE_HOST: localhost
           WAREHOUSE_PORT: "5432"
           WAREHOUSE_DB: ci_parse_only
           WAREHOUSE_USER: ci_user
           WAREHOUSE_PASSWORD: ci_parse_dummy_value
-        run: .dbt_venv/bin/dbt parse --project-dir dbt --profiles-dir dbt
+          WAREHOUSE_SCHEMA: ci_schema
+          WAREHOUSE_RAW_SCHEMA: ci_schema
+        run: |
+          .dbt_venv/bin/dbt parse --project-dir dbt --profiles-dir dbt --target dev
+          .dbt_venv/bin/dbt parse --project-dir dbt --profiles-dir dbt --target redshift
 
   secret-scan:
     name: Secret Scanning (Gitleaks)
