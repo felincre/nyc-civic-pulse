@@ -62,6 +62,7 @@ class WarehouseSettings:
     database: str
     user: str
     password: str
+    raw_schema: str = "raw"
 
     def build_sqlalchemy_url(self) -> URL:
         """Build a SQLAlchemy connection URL for PostgreSQL or Redshift.
@@ -86,6 +87,12 @@ class WarehouseSettings:
             database=self.database,
         )
 
+    def connect_args(self) -> dict[str, str]:
+        """Return driver-specific connection kwargs (enforces TLS on Redshift)."""
+        if self.warehouse_type == "redshift":
+            return {"sslmode": "require"}
+        return {}
+
 
 def load_warehouse_settings() -> WarehouseSettings:
     """Load Data Warehouse connection settings from `.env` and environment.
@@ -94,11 +101,52 @@ def load_warehouse_settings() -> WarehouseSettings:
         Populated immutable WarehouseSettings instance.
     """
     load_dotenv(override=False)
+    wh_type = os.getenv("WAREHOUSE_TYPE", "postgres").strip().lower()
+    default_schema = "raw" if wh_type == "postgres" else "public"
     return WarehouseSettings(
-        warehouse_type=os.getenv("WAREHOUSE_TYPE", "postgres").strip().lower(),
+        warehouse_type=wh_type,
         host=os.getenv("WAREHOUSE_HOST", "localhost").strip(),
         port=int(os.getenv("WAREHOUSE_PORT", "5433")),
         database=os.getenv("WAREHOUSE_DB", "civic_dw").strip(),
         user=os.getenv("WAREHOUSE_USER", "civic_etl").strip(),
         password=os.getenv("WAREHOUSE_PASSWORD", ""),
+        raw_schema=os.getenv("WAREHOUSE_RAW_SCHEMA", default_schema).strip(),
+    )
+
+
+@dataclass(frozen=True)
+class OltpSettings:
+    """Immutable connection settings for the auxiliary operational PostgreSQL DB."""
+
+    host: str
+    port: int
+    database: str
+    user: str
+    password: str
+
+    def build_sqlalchemy_url(self) -> URL:
+        """Build a SQLAlchemy connection URL for the operational PostgreSQL DB."""
+        return URL.create(
+            drivername="postgresql+psycopg2",
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=self.port,
+            database=self.database,
+        )
+
+
+def load_oltp_settings() -> OltpSettings:
+    """Load auxiliary operational PostgreSQL settings from `.env` and environment.
+
+    Returns:
+        Populated immutable OltpSettings instance.
+    """
+    load_dotenv(override=False)
+    return OltpSettings(
+        host=os.getenv("OLTP_HOST", os.getenv("WAREHOUSE_HOST", "localhost")).strip(),
+        port=int(os.getenv("OLTP_PORT", os.getenv("WAREHOUSE_PORT", "5433"))),
+        database=os.getenv("OLTP_DB", os.getenv("WAREHOUSE_DB", "civic_dw")).strip(),
+        user=os.getenv("OLTP_USER", os.getenv("WAREHOUSE_USER", "civic_etl")).strip(),
+        password=os.getenv("OLTP_PASSWORD", os.getenv("WAREHOUSE_PASSWORD", "")),
     )

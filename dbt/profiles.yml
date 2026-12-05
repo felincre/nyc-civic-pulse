@@ -17,7 +17,7 @@ nyc_civic_pulse:
       port: "{{ env_var('WAREHOUSE_PORT', '5439') | int }}"
       user: "{{ env_var('WAREHOUSE_USER', 'civic_etl') }}"
       password: "{{ env_var('WAREHOUSE_PASSWORD', '') }}"
-      dbname: "{{ env_var('WAREHOUSE_DB', 'dev') }}"
-      schema: public
+      dbname: "{{ env_var('WAREHOUSE_DB', 'pda') }}"
+      schema: "{{ env_var('WAREHOUSE_SCHEMA', 'public') }}"
       threads: 4
       sslmode: require

@@ -97,6 +97,34 @@ def nyc_civic_daily_elt() -> None:
         return str(output_path)
 
     @task
+    def extract_stage_agency_sla(data_interval_start: Any = None) -> str:
+        """Extract agency SLA catalog from auxiliary OLTP Postgres and stage to Parquet.
+
+        Args:
+            data_interval_start: Airflow logical interval start timestamp.
+
+        Returns:
+            Filesystem path of the staged Parquet file (lightweight XCom).
+        """
+        from nyc_civic_pulse.config import load_settings
+        from nyc_civic_pulse.oltp import extract_agency_sla_targets
+        from nyc_civic_pulse.transform import write_staging_parquet
+
+        target_date = data_interval_start.date()
+        settings = load_settings()
+
+        df = extract_agency_sla_targets(partition_date=target_date)
+        output_path = (
+            settings.staging_dir
+            / "agency_sla"
+            / f"dt={target_date.isoformat()}"
+            / "sla_targets.parquet"
+        )
+        write_staging_parquet(df, output_path)
+        logger.info("Staged %d OLTP agency SLA rows to %s.", len(df), output_path)
+        return str(output_path)
+
+    @task
     def load_raw_nyc_311(parquet_path: str, data_interval_start: Any = None) -> int:
         """Idempotently load staged NYC 311 Parquet into `raw.nyc_311_requests`.
 
@@ -128,6 +156,22 @@ def nyc_civic_daily_elt() -> None:
         target_date = data_interval_start.date()
         return load_weather_parquet(Path(parquet_path), partition_date=target_date)
 
+    @task
+    def load_raw_agency_sla(parquet_path: str, data_interval_start: Any = None) -> int:
+        """Idempotently load staged OLTP SLA Parquet into `agency_sla_targets`.
+
+        Args:
+            parquet_path: Path string returned via XCom from `extract_stage_agency_sla`.
+            data_interval_start: Airflow logical interval start timestamp.
+
+        Returns:
+            Count of rows loaded into the warehouse.
+        """
+        from nyc_civic_pulse.load import load_agency_sla_parquet
+
+        target_date = data_interval_start.date()
+        return load_agency_sla_parquet(Path(parquet_path), partition_date=target_date)
+
     dbt_build = BashOperator(
         task_id="dbt_build",
         bash_command=(
@@ -140,7 +184,8 @@ def nyc_civic_daily_elt() -> None:
 
     loaded_311 = load_raw_nyc_311(extract_stage_nyc_311())
     loaded_weather = load_raw_weather(extract_stage_weather())
-    [loaded_311, loaded_weather] >> dbt_build
+    loaded_sla = load_raw_agency_sla(extract_stage_agency_sla())
+    [loaded_311, loaded_weather, loaded_sla] >> dbt_build
 
 
 nyc_civic_daily_elt()
