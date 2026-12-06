@@ -115,10 +115,10 @@ def transform_nyc_311(records: list[dict[str, Any]], partition_date: date) -> pd
     if raw_df.empty:
         return _empty_nyc_311_df()
 
-    created_at = pd.to_datetime(raw_df["created_date"], utc=True, errors="coerce")
-    closed_at = pd.to_datetime(raw_df["closed_date"], utc=True, errors="coerce")
+    created_at = pd.to_datetime(raw_df["created_date"], format="ISO8601", utc=True, errors="coerce")
+    closed_at = pd.to_datetime(raw_df["closed_date"], format="ISO8601", utc=True, errors="coerce")
     updated_at = pd.to_datetime(
-        raw_df["resolution_action_updated_date"], utc=True, errors="coerce"
+        raw_df["resolution_action_updated_date"], format="ISO8601", utc=True, errors="coerce"
     ).fillna(created_at)
 
     borough_clean = _normalize_text(raw_df["borough"]).str.upper()
@@ -170,7 +170,9 @@ def transform_weather(payloads: list[dict[str, Any]], partition_date: date) -> p
         frame = pd.DataFrame(
             {
                 "borough": pd.Series([borough] * len(times), dtype="string"),
-                "observed_at": pd.to_datetime(times, utc=True, errors="coerce").as_unit("us"),
+                "observed_at": pd.to_datetime(
+                    times, format="ISO8601", utc=True, errors="coerce"
+                ).as_unit("us"),
                 "temperature_c": pd.to_numeric(
                     pd.Series(hourly.get("temperature_2m") or []), errors="coerce"
                 ).astype("float64"),

@@ -120,7 +120,7 @@ def test_cli_main_supports_load_and_load_only_flags(
     settings = Settings(tmp_path / "staging", "", 5.0, 2, 0.0, 100)
     monkeypatch.setattr("nyc_civic_pulse.cli.load_settings", lambda: settings)
 
-    def fake_extract(d: date, settings: Any = None) -> tuple[Path, Path]:
+    def fake_extract(d: date, settings: Any = None, engine: Any = "pandas") -> tuple[Path, Path]:
         calls.append(f"extract:{d.isoformat()}")
         return tmp_path / "a.parquet", tmp_path / "b.parquet"
 

@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test check extract load up down db-up db-down airflow-logs dbt-install dbt-debug dbt-parse dbt-build dbt-docs clean
+.PHONY: install lint format typecheck test check benchmark extract load up down db-up db-down airflow-logs dbt-install dbt-debug dbt-parse dbt-build dbt-docs clean
 
 UV := uv
 DBT := .dbt_venv/bin/dbt
@@ -20,6 +20,9 @@ test:
 	$(UV) run pytest
 
 check: lint typecheck test
+
+benchmark:
+	$(UV) run python explorations/polars_vs_pandas_benchmark.py --repeats 3
 
 extract:
 	$(UV) run nyc-civic-pulse --date $(DATE)

@@ -6,6 +6,7 @@ import argparse
 import logging
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from nyc_civic_pulse.config import (
     Settings,
@@ -20,6 +21,11 @@ from nyc_civic_pulse.transform import (
     transform_weather,
     write_staging_parquet,
 )
+from nyc_civic_pulse.transform_polars import (
+    transform_nyc_311_polars,
+    transform_weather_polars,
+    write_staging_parquet_polars,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,34 +37,44 @@ logger = logging.getLogger(__name__)
 def run_daily_extract_transform(
     target_date: date,
     settings: Settings | None = None,
+    engine: Literal["pandas", "polars"] = "pandas",
 ) -> tuple[Path, Path]:
     """Run incremental extraction and Parquet staging for a single logical date.
 
     Args:
         target_date: Logical UTC date (`YYYY-MM-DD`) to extract and stage.
         settings: Optional preloaded Settings; defaults to `load_settings()`.
+        engine: In-memory DataFrame engine (`"pandas"` or `"polars"`).
 
     Returns:
         Tuple of `(nyc_311_parquet_path, weather_parquet_path)`.
     """
     cfg = settings or load_settings()
     date_str = target_date.isoformat()
+    out_311 = cfg.staging_dir / "nyc_311" / f"dt={date_str}" / "requests.parquet"
+    out_weather = cfg.staging_dir / "weather" / f"dt={date_str}" / "hourly.parquet"
 
     raw_311 = extract_nyc_311_requests(target_date, cfg)
-    df_311 = transform_nyc_311(raw_311, partition_date=target_date)
-    path_311 = write_staging_parquet(
-        df_311,
-        cfg.staging_dir / "nyc_311" / f"dt={date_str}" / "requests.parquet",
-    )
-    logger.info("Staged %d NYC 311 rows to %s.", len(df_311), path_311)
+    if engine == "polars":
+        pl_311 = transform_nyc_311_polars(raw_311, partition_date=target_date)
+        path_311 = write_staging_parquet_polars(pl_311, out_311)
+        rows_311 = pl_311.height
+    else:
+        df_311 = transform_nyc_311(raw_311, partition_date=target_date)
+        path_311 = write_staging_parquet(df_311, out_311)
+        rows_311 = len(df_311)
+    logger.info("Staged %d NYC 311 rows to %s (engine=%s).", rows_311, path_311, engine)
 
     raw_weather = extract_hourly_weather(target_date, cfg)
-    df_weather = transform_weather(raw_weather, partition_date=target_date)
-    path_weather = write_staging_parquet(
-        df_weather,
-        cfg.staging_dir / "weather" / f"dt={date_str}" / "hourly.parquet",
-    )
-    logger.info("Staged %d weather rows to %s.", len(df_weather), path_weather)
+    if engine == "polars":
+        pl_weather = transform_weather_polars(raw_weather, partition_date=target_date)
+        path_weather = write_staging_parquet_polars(pl_weather, out_weather)
+        rows_weather = pl_weather.height
+    else:
+        df_weather = transform_weather(raw_weather, partition_date=target_date)
+        path_weather = write_staging_parquet(df_weather, out_weather)
+        rows_weather = len(df_weather)
+    logger.info("Staged %d weather rows to %s (engine=%s).", rows_weather, path_weather, engine)
 
     return path_311, path_weather
 
@@ -107,6 +123,12 @@ def main() -> None:
         action="store_true",
         help="Skip API extraction and load existing staged Parquet files for --date.",
     )
+    parser.add_argument(
+        "--engine",
+        choices=("pandas", "polars"),
+        default="pandas",
+        help="DataFrame transformation engine (default: pandas).",
+    )
     args = parser.parse_args()
     cfg = load_settings()
     date_str = args.date.isoformat()
@@ -117,7 +139,11 @@ def main() -> None:
         run_daily_load(args.date, path_311, path_weather)
         return
 
-    path_311, path_weather = run_daily_extract_transform(args.date, settings=cfg)
+    path_311, path_weather = run_daily_extract_transform(
+        args.date,
+        settings=cfg,
+        engine=args.engine,
+    )
     if args.load:
         run_daily_load(args.date, path_311, path_weather)
 

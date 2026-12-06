@@ -149,9 +149,11 @@ nyc-civic-pulse/
 │   ├── extract.py                        # Paginated NYC 311 and multi-borough Open-Meteo incremental extractors
 │   ├── oltp.py                           # Auxiliary PostgreSQL OLTP bootstrap check and SLA catalog extractor
 │   ├── transform.py                      # Vectorized pandas cleaning, deduplication, and Parquet staging writer
+│   ├── transform_polars.py               # Optional Polars engine with strict row/schema parity (`--engine polars`)
 │   ├── load.py                           # Atomic DELETE+INSERT loader (SQLAlchemy for Postgres, psycopg2 execute_values for Redshift)
-│   └── cli.py                            # CLI entrypoint (`nyc-civic-pulse --date YYYY-MM-DD [--load | --load-only]`)
-├── tests/                                # Offline pytest suite (24 tests, ~95% coverage)
+│   └── cli.py                            # CLI entrypoint (`nyc-civic-pulse --date YYYY-MM-DD [--engine pandas|polars] [--load]`)
+├── explorations/                         # Polars vs. pandas benchmark suite, executed Jupyter notebook, and compatibility analysis
+├── tests/                                # Offline pytest suite (28 tests, ~96% coverage, including cross-engine parity)
 ├── docker-compose.yml                    # Full stack: Airflow 3, Postgres OLTP/DW, Adminer (healthchecks + memory limits)
 ├── Makefile                              # Reproducible developer shortcuts (`make up`, `make check`, `make dbt-build`, etc.)
 ├── pyproject.toml                        # uv dependencies, ruff, mypy --strict, pytest-cov >= 80%
@@ -244,6 +246,7 @@ To target an Amazon Redshift cluster while keeping PostgreSQL in Docker as the a
 ```bash
 make install      # Sync locked Python 3.12 dependencies with uv
 make check        # Run ruff (incl. PEP 257 docstrings), mypy --strict, and pytest (>= 80% coverage)
+make benchmark    # Run 3-tier Polars vs. pandas performance & DB bridge compatibility benchmark
 make dbt-install  # Create isolated .dbt_venv with dbt-core, dbt-postgres, dbt-redshift
 make dbt-build    # Run staging views, SCD2 snapshot, Star Schema marts, and 51 data tests
 make down         # Stop containers while preserving persistent Docker volumes
@@ -264,4 +267,6 @@ make down         # Stop containers while preserving persistent Docker volumes
 5. **Isolated `/opt/dbt_venv` Inside Airflow 3:**
    `dbt-core`, `dbt-postgres`, and `dbt-redshift` are installed in a dedicated virtual environment (`/opt/dbt_venv`) inside `docker/airflow/Dockerfile` to eliminate Python dependency conflicts with Apache Airflow 3. `dbt build` runs models, the SCD Type 2 snapshot (`snap_service_request_status`), and 51 schema/relationship/singular tests in topological order, blocking downstream marts if upstream quality checks fail.
 6. **Continuous Integration & Secret Protection:**
-   GitHub Actions enforces `ruff` (including PEP 257 `D` docstring rules), `mypy --strict`, `pytest` with `--cov-fail-under=80` (currently **~95% coverage**), `uv build`, dual-target `dbt parse` (`dev` + `redshift`), and full-history **Gitleaks** secret scanning on every pull request, backed by branch protection on `main`.
+   GitHub Actions enforces `ruff` (including PEP 257 `D` docstring rules), `mypy --strict`, `pytest` with `--cov-fail-under=80` (currently **~96% coverage**), `uv build`, dual-target `dbt parse` (`dev` + `redshift`), and full-history **Gitleaks** secret scanning on every pull request, backed by branch protection on `main`.
+7. **Polars vs. Pandas Compatibility & Break-Even Evaluation (`explorations/`):**
+   A dual-engine transformation layer (`--engine pandas|polars`) and empirical benchmark suite ([`explorations/README.md`](explorations/README.md)) measure real savings alongside downstream bridge costs: Polars shrinks Parquet staging files by **32%–71%**, accelerates Redshift `psycopg2` tuple preparation by **4.19x** (`2.68x` net E2E at ~400k rows), and unlocks **11.4x** JSON ingestion when bypassing Python `dict` parsing — while confirming that `pandas` remains a pragmatic default for lightweight daily (`~13k` row) SQLAlchemy runs.
