@@ -1,0 +1,169 @@
+{
+  "metadata": {
+    "generated_at_utc": "2026-12-06T12:40:58Z",
+    "python": "3.12.3",
+    "platform": "Linux 7.0.0-44-generic (x86_64)",
+    "pandas": "3.1.2",
+    "polars": "2.2.0",
+    "repeats": 3,
+    "seed_source": "real_staged_parquet (13,221 base rows from dt=2025-11-15)"
+  },
+  "tiers": [
+    {
+      "tier": "1x_daily",
+      "input_records": 13882,
+      "deduped_rows": 13221,
+      "parity_verified": true,
+      "tuples_null_parity": true,
+      "arrow_schema": [
+        "unique_key:large_string",
+        "created_at:timestamp[us, tz=UTC]",
+        "closed_at:timestamp[us, tz=UTC]",
+        "updated_at:timestamp[us, tz=UTC]",
+        "agency:large_string",
+        "agency_name:large_string",
+        "complaint_type:large_string",
+        "descriptor:large_string",
+        "borough:large_string",
+        "incident_zip:large_string",
+        "status:large_string",
+        "latitude:double",
+        "longitude:double",
+        "partition_date:date32[day]"
+      ],
+      "pandas": {
+        "json_transform_ms": 134.36,
+        "parquet_io_ms": 23.11,
+        "sqlalchemy_bridge_ms": 0.0,
+        "psycopg2_tuples_ms": 225.27,
+        "e2e_postgres_prep_ms": 157.47,
+        "e2e_redshift_prep_ms": 382.74,
+        "python_heap_peak_mib": 2.22,
+        "parquet_size_kb": 581.1
+      },
+      "polars": {
+        "json_transform_ms": 97.82,
+        "parquet_io_ms": 16.9,
+        "sqlalchemy_to_pandas_bridge_ms": 2.43,
+        "arrow_zero_copy_bridge_ms": 0.77,
+        "psycopg2_tuples_ms": 65.29,
+        "e2e_postgres_prep_ms": 117.15,
+        "e2e_redshift_prep_ms": 180.01,
+        "python_heap_peak_mib": 0.04,
+        "parquet_size_kb": 397.3
+      },
+      "speedups": {
+        "json_transform_x": 1.37,
+        "parquet_io_x": 1.37,
+        "psycopg2_tuples_x": 3.45,
+        "e2e_postgres_with_bridge_x": 1.34,
+        "e2e_redshift_x": 2.13,
+        "bridge_share_of_polars_pg_pct": 2.1
+      }
+    },
+    {
+      "tier": "7x_weekly",
+      "input_records": 97174,
+      "deduped_rows": 92547,
+      "parity_verified": true,
+      "tuples_null_parity": true,
+      "arrow_schema": [
+        "unique_key:large_string",
+        "created_at:timestamp[us, tz=UTC]",
+        "closed_at:timestamp[us, tz=UTC]",
+        "updated_at:timestamp[us, tz=UTC]",
+        "agency:large_string",
+        "agency_name:large_string",
+        "complaint_type:large_string",
+        "descriptor:large_string",
+        "borough:large_string",
+        "incident_zip:large_string",
+        "status:large_string",
+        "latitude:double",
+        "longitude:double",
+        "partition_date:date32[day]"
+      ],
+      "pandas": {
+        "json_transform_ms": 783.61,
+        "parquet_io_ms": 90.89,
+        "sqlalchemy_bridge_ms": 0.0,
+        "psycopg2_tuples_ms": 1793.96,
+        "e2e_postgres_prep_ms": 874.5,
+        "e2e_redshift_prep_ms": 2668.46,
+        "python_heap_peak_mib": 15.11,
+        "parquet_size_kb": 1932.7
+      },
+      "polars": {
+        "json_transform_ms": 597.71,
+        "parquet_io_ms": 31.87,
+        "sqlalchemy_to_pandas_bridge_ms": 9.98,
+        "arrow_zero_copy_bridge_ms": 8.84,
+        "psycopg2_tuples_ms": 498.42,
+        "e2e_postgres_prep_ms": 639.56,
+        "e2e_redshift_prep_ms": 1128.0,
+        "python_heap_peak_mib": 0.01,
+        "parquet_size_kb": 564.3
+      },
+      "speedups": {
+        "json_transform_x": 1.31,
+        "parquet_io_x": 2.85,
+        "psycopg2_tuples_x": 3.6,
+        "e2e_postgres_with_bridge_x": 1.37,
+        "e2e_redshift_x": 2.37,
+        "bridge_share_of_polars_pg_pct": 1.6
+      }
+    },
+    {
+      "tier": "30x_monthly",
+      "input_records": 416460,
+      "deduped_rows": 396630,
+      "parity_verified": true,
+      "tuples_null_parity": true,
+      "arrow_schema": [
+        "unique_key:large_string",
+        "created_at:timestamp[us, tz=UTC]",
+        "closed_at:timestamp[us, tz=UTC]",
+        "updated_at:timestamp[us, tz=UTC]",
+        "agency:large_string",
+        "agency_name:large_string",
+        "complaint_type:large_string",
+        "descriptor:large_string",
+        "borough:large_string",
+        "incident_zip:large_string",
+        "status:large_string",
+        "latitude:double",
+        "longitude:double",
+        "partition_date:date32[day]"
+      ],
+      "pandas": {
+        "json_transform_ms": 3079.45,
+        "parquet_io_ms": 296.64,
+        "sqlalchemy_bridge_ms": 0.0,
+        "psycopg2_tuples_ms": 8693.71,
+        "e2e_postgres_prep_ms": 3376.09,
+        "e2e_redshift_prep_ms": 12069.8,
+        "python_heap_peak_mib": 64.45,
+        "parquet_size_kb": 6670.9
+      },
+      "polars": {
+        "json_transform_ms": 2348.28,
+        "parquet_io_ms": 82.04,
+        "sqlalchemy_to_pandas_bridge_ms": 25.17,
+        "arrow_zero_copy_bridge_ms": 20.48,
+        "psycopg2_tuples_ms": 2074.28,
+        "e2e_postgres_prep_ms": 2455.49,
+        "e2e_redshift_prep_ms": 4504.6,
+        "python_heap_peak_mib": 0.01,
+        "parquet_size_kb": 2180.1
+      },
+      "speedups": {
+        "json_transform_x": 1.31,
+        "parquet_io_x": 3.62,
+        "psycopg2_tuples_x": 4.19,
+        "e2e_postgres_with_bridge_x": 1.37,
+        "e2e_redshift_x": 2.68,
+        "bridge_share_of_polars_pg_pct": 1.0
+      }
+    }
+  ]
+}
