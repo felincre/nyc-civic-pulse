@@ -5,6 +5,7 @@ description = "Incremental ELT pipeline correlating NYC 311 civic service reques
 requires-python = ">=3.12"
 dependencies = [
     "pandas>=2.2.0",
+    "polars>=1.9.0",
     "psycopg2-binary>=2.9.9",
     "pyarrow>=17.0.0",
     "python-dotenv>=1.0.1",
