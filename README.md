@@ -27,8 +27,8 @@ flowchart LR
         RAW[("Raw Layer\nnyc_311_requests\nnyc_hourly_weather\nagency_sla_targets")]
         STG["dbt Staging (Views)\nstg_nyc_311_requests\nstg_nyc_hourly_weather\nstg_agency_sla_targets"]
         SNAP["dbt Snapshot (SCD Type 2)\nsnap_service_request_status"]
-        MARTS["dbt Marts (Star Schema + Data Mart)\ndim_agency · dim_borough · dim_complaint_type · dim_date\nfct_service_requests (incremental) · fct_hourly_weather\nagg_daily_civic_weather_impact"]
-        RAW --> STG --> SNAP
+        MARTS["dbt Marts (Star Schema + Data Mart)\ndim_agency · dim_borough · dim_complaint_type · dim_date\ndim_service_request_status (SCD2 view)\nfct_service_requests (incremental) · fct_hourly_weather\nagg_daily_civic_weather_impact"]
+        RAW --> STG --> SNAP --> MARTS
         STG --> MARTS
     end
 
@@ -103,6 +103,15 @@ erDiagram
         int month
         int day_of_week
         boolean is_weekend
+    }
+
+    dim_service_request_status {
+        varchar status_history_key PK
+        varchar unique_key
+        varchar status
+        timestamptz valid_from
+        timestamptz valid_to
+        boolean is_current
     }
 ```
 
