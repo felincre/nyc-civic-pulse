@@ -2,7 +2,7 @@
 
 **NYC Civic Pulse** is an end-to-end, containerized **ELT Data Application** that correlates daily **New York City 311 civic service requests** with **hourly borough weather telemetry** and **operational municipal agency SLA targets** to measure how urban weather conditions impact civic demand and agency response times.
 
-> **Walkthrough Video:** _Pending recording — link will be added here upon upload._
+> **Walkthrough Video:** [NYC Civic Pulse — End-to-End Architecture & Live Demo](https://youtu.be/g_AnczjvP0E)
 
 ---
 
